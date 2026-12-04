@@ -18,6 +18,8 @@
           <label>{{ campo.label }}
           {% if campo.name == 'id_prestador' %}
             <select name="id_prestador" required><option value="">Selecione</option>{% for p in prestadores %}<option value="{{ p.id_prestador }}" {% if valores.id_prestador|string == p.id_prestador|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
+          {% elif campo.type == 'select' %}
+            <select name="{{ campo.name }}">{% for opcao in campo.options %}<option value="{{ opcao }}" {% if valores[campo.name] == opcao %}selected{% endif %}>{{ opcao }}</option>{% endfor %}</select>
           {% elif campo.type == 'textarea' %}
             <textarea name="{{ campo.name }}" rows="3">{{ valores[campo.name] or '' }}</textarea>
           {% else %}
