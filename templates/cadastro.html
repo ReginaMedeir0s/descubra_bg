@@ -40,12 +40,12 @@
         <input type="hidden" name="entidade" value="prestador">
         <label>Nome<input name="nome" required maxlength="200" value="{{ formulario.get('nome', '') }}"></label>
         <label>Tipo
-          <select name="tipo"><option value="">Selecione</option>{% for tipo in ['Pessoa Física', 'Pessoa Jurídica'] %}<option {% if formulario.get('tipo') == tipo %}selected{% endif %}>{{ tipo }}</option>{% endfor %}</select>
+          <select name="tipo" required><option value="">Selecione</option>{% for tipo in ['Pessoa Física', 'Pessoa Jurídica'] %}<option {% if formulario.get('tipo') == tipo %}selected{% endif %}>{{ tipo }}</option>{% endfor %}</select>
         </label>
-        <label>CPF<input name="cpf" inputmode="numeric" maxlength="14" value="{{ formulario.get('cpf', '') }}"></label>
-        <label>CNPJ<input name="cnpj" inputmode="numeric" maxlength="18" value="{{ formulario.get('cnpj', '') }}"></label>
-        <label>Telefone<input name="telefone" type="tel" maxlength="30" value="{{ formulario.get('telefone', '') }}"></label>
-        <label>E-mail<input name="email" type="email" maxlength="254" value="{{ formulario.get('email', '') }}"></label>
+        <label>CPF (pessoa física)<input name="cpf" inputmode="numeric" maxlength="14" value="{{ formulario.get('cpf', '') }}"></label>
+        <label>CNPJ (pessoa jurídica)<input name="cnpj" inputmode="numeric" maxlength="18" value="{{ formulario.get('cnpj', '') }}"></label>
+        <label>Telefone<input name="telefone" type="tel" required maxlength="30" value="{{ formulario.get('telefone', '') }}"></label>
+        <label>E-mail<input name="email" type="email" required maxlength="254" value="{{ formulario.get('email', '') }}"></label>
         <button class="campo-largo" type="submit">Cadastrar prestador</button>
       </form>
     </section>
@@ -67,5 +67,20 @@
     {% endif %}
   </main>
   <footer>Descubra Barra Grande</footer>
+<script>
+  const tipoPrestador = document.querySelector('select[name="tipo"]');
+  if (tipoPrestador) {
+    const cpf = tipoPrestador.form.elements.cpf;
+    const cnpj = tipoPrestador.form.elements.cnpj;
+    function atualizarDocumento() {
+      cpf.required = tipoPrestador.value === 'Pessoa Física';
+      cnpj.required = tipoPrestador.value === 'Pessoa Jurídica';
+      cpf.disabled = cnpj.required;
+      cnpj.disabled = cpf.required;
+    }
+    tipoPrestador.addEventListener('change', atualizarDocumento);
+    atualizarDocumento();
+  }
+</script>
 </body>
 </html>
