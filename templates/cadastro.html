@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastrar | Descubra BG</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+  <header class="topo"><a class="marca" href="{{ url_for('visualizar') }}">Descubra <strong>Barra Grande</strong></a>
+    <nav><a class="ativo" href="{{ url_for('cadastro') }}">Cadastrar</a><a href="{{ url_for('visualizar') }}">Visualizar dados</a></nav>
+  </header>
+  <main>
+    <section class="intro"><p class="sobretitulo">Área de cadastro</p><h1>Cadastre passeios, prestadores e turistas</h1>
+      <p>Os campos acompanham as colunas existentes no banco de dados.</p></section>
+    {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
+    <section class="painel"><h2>Novo prestador</h2>
+      <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
+        <input type="hidden" name="entidade" value="prestador">
+        <label>Nome<input name="nome" required maxlength="200"></label>
+        <label>Tipo
+          <select name="tipo"><option value="">Selecione</option><option>Pessoa Física</option><option>Pessoa Jurídica</option></select>
+        </label>
+        <label>CPF<input name="cpf" inputmode="numeric" maxlength="14"></label>
+        <label>CNPJ<input name="cnpj" inputmode="numeric" maxlength="18"></label>
+        <label>Telefone<input name="telefone" type="tel" maxlength="30"></label>
+        <label>E-mail<input name="email" type="email" maxlength="254"></label>
+        <button class="campo-largo" type="submit">Cadastrar prestador</button>
+      </form>
+    </section>
+    <section class="painel"><h2>Novo passeio</h2>
+      {% if not prestadores %}<p class="mensagem aviso">Cadastre um prestador antes de cadastrar um passeio.</p>{% endif %}
+      <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
+        <input type="hidden" name="entidade" value="passeio">
+        <label>Nome do passeio<input name="passeio" required maxlength="200"></label>
+        <label>Prestador<select name="id_prestador" required><option value="">Selecione</option>{% for p in prestadores %}<option value="{{ p.id_prestador }}">{{ p.nome }}</option>{% endfor %}</select></label>
+        <label>Roteiro<textarea name="roteiro" rows="3"></textarea></label>
+        <label>Duração<input name="duracao" maxlength="100" placeholder="Ex.: 4 horas"></label>
+        <label>Data e horário<input name="horario" type="datetime-local"></label>
+        <label>Valor (R$)<input name="valor" type="number" min="0" step="0.01"></label>
+        <button class="campo-largo" type="submit" {% if not prestadores %}disabled{% endif %}>Cadastrar passeio</button>
+      </form>
+    </section>
+    <section class="painel"><h2>Novo turista</h2>
+      <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
+        <input type="hidden" name="entidade" value="turista">
+        <label>Nome<input name="nome" required maxlength="200"></label>
+        <label>Telefone<input name="telefone" type="tel" maxlength="30"></label>
+        <label>E-mail<input name="email" type="email" maxlength="254"></label>
+        <button class="campo-largo" type="submit">Cadastrar turista</button>
+      </form>
+    </section>
+  </main>
+  <footer>Descubra Barra Grande</footer>
+</body>
+</html>
