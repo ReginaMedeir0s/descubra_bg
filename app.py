@@ -179,7 +179,11 @@ def entrar():
         return render_template(
             "erro.html",
             titulo="Área administrativa indisponível",
-            mensagem="Configure ADMIN_PASSWORD e SESSION_SECRET no ambiente do aplicativo.",
+            mensagem=(
+                "Para habilitar cadastro e edição, abra Environment no painel do Render. "
+                "Defina ADMIN_PASSWORD com pelo menos 16 caracteres e SESSION_SECRET "
+                "com uma chave aleatória de pelo menos 32 caracteres. Depois salve e publique."
+            ),
         ), 503
 
     if session.get("admin"):
@@ -250,13 +254,18 @@ def inicio():
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
     erro = ""
+    dados = request.form
+    entidade = request.args.get("tipo", "prestador")
+    if entidade not in ENTIDADES:
+        entidade = "prestador"
+
     if request.method == "POST":
-        entidade = request.form.get("entidade", "")
+        entidade = dados.get("entidade", "")
         if entidade not in ENTIDADES:
             abort(400)
         config = ENTIDADES[entidade]
         try:
-            valores = converter_formulario(entidade, request.form)
+            valores = converter_formulario(entidade, dados)
             with conectar() as conexao:
                 novo_id = proximo_id(conexao, config["tabela"], config["id"])
                 campos = [campo["name"] for campo in config["campos"]]
@@ -275,7 +284,13 @@ def cadastro():
 
     with conectar() as conexao:
         prestadores = obter_prestadores(conexao)
-    return render_template("cadastro.html", prestadores=prestadores, erro=erro), 400 if erro else 200
+    return render_template(
+        "cadastro.html",
+        entidade=entidade,
+        dados=dados,
+        prestadores=prestadores,
+        erro=erro,
+    ), 400 if erro else 200
 
 
 @app.get("/visualizar")

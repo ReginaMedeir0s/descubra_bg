@@ -11,48 +11,58 @@
     <nav><a class="ativo" href="{{ url_for('cadastro') }}">Cadastrar</a><a href="{{ url_for('visualizar') }}">Visualizar dados</a><a href="{{ url_for('inicio') }}">Vitrine</a><form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form></nav>
   </header>
   <main>
-    <section class="intro"><p class="sobretitulo">Área de cadastro</p><h1>Cadastre passeios, prestadores e turistas</h1>
-      <p>Os campos acompanham as colunas existentes no banco de dados.</p></section>
+    <section class="intro"><h1>Cadastrar</h1>
+      <p>Escolha o tipo de registro. Para cadastrar um passeio, o prestador já precisa estar cadastrado.</p>
+      <nav aria-label="Tipo de cadastro">
+        {% for chave, rotulo in [('prestador', 'Prestador'), ('passeio', 'Passeio'), ('turista', 'Turista')] %}
+          <a href="{{ url_for('cadastro', tipo=chave) }}" {% if entidade == chave %}class="ativo" aria-current="page"{% endif %}>{{ rotulo }}</a>
+        {% endfor %}
+      </nav>
+    </section>
     {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
+    {% if entidade == 'prestador' %}
     <section class="painel"><h2>Novo prestador</h2>
       <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <input type="hidden" name="entidade" value="prestador">
-        <label>Nome<input name="nome" required maxlength="200"></label>
+        <label>Nome<input name="nome" required maxlength="200" value="{{ dados.get('nome', '') }}"></label>
         <label>Tipo
-          <select name="tipo"><option value="">Selecione</option><option>Pessoa Física</option><option>Pessoa Jurídica</option></select>
+          <select name="tipo"><option value="">Selecione</option>{% for tipo in ['Pessoa Física', 'Pessoa Jurídica'] %}<option {% if dados.get('tipo') == tipo %}selected{% endif %}>{{ tipo }}</option>{% endfor %}</select>
         </label>
-        <label>CPF<input name="cpf" inputmode="numeric" maxlength="14"></label>
-        <label>CNPJ<input name="cnpj" inputmode="numeric" maxlength="18"></label>
-        <label>Telefone<input name="telefone" type="tel" maxlength="30"></label>
-        <label>E-mail<input name="email" type="email" maxlength="254"></label>
+        <label>CPF<input name="cpf" inputmode="numeric" maxlength="14" value="{{ dados.get('cpf', '') }}"></label>
+        <label>CNPJ<input name="cnpj" inputmode="numeric" maxlength="18" value="{{ dados.get('cnpj', '') }}"></label>
+        <label>Telefone<input name="telefone" type="tel" maxlength="30" value="{{ dados.get('telefone', '') }}"></label>
+        <label>E-mail<input name="email" type="email" maxlength="254" value="{{ dados.get('email', '') }}"></label>
         <button class="campo-largo" type="submit">Cadastrar prestador</button>
       </form>
     </section>
+    {% elif entidade == 'passeio' %}
     <section class="painel"><h2>Novo passeio</h2>
-      {% if not prestadores %}<p class="mensagem aviso">Cadastre um prestador antes de cadastrar um passeio.</p>{% endif %}
+      {% if not prestadores %}<p class="mensagem aviso"><a href="{{ url_for('cadastro', tipo='prestador') }}">Cadastre um prestador</a> antes de cadastrar um passeio.</p>{% endif %}
       <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <input type="hidden" name="entidade" value="passeio">
-        <label>Nome do passeio<input name="passeio" required maxlength="200"></label>
-        <label>Prestador<select name="id_prestador" required><option value="">Selecione</option>{% for p in prestadores %}<option value="{{ p.id_prestador }}">{{ p.nome }}</option>{% endfor %}</select></label>
-        <label>Roteiro<textarea name="roteiro" rows="3"></textarea></label>
-        <label>Duração<input name="duracao" maxlength="100" placeholder="Ex.: 4 horas"></label>
-        <label>Data e horário<input name="horario" type="datetime-local"></label>
-        <label>Valor (R$)<input name="valor" type="number" min="0" step="0.01"></label>
+        <label>Nome do passeio<input name="passeio" required maxlength="200" value="{{ dados.get('passeio', '') }}"></label>
+        <label>Prestador<select name="id_prestador" required><option value="">Selecione</option>{% for p in prestadores %}<option value="{{ p.id_prestador }}" {% if dados.get('id_prestador') == p.id_prestador|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></label>
+        <label>Roteiro<textarea name="roteiro" rows="3">{{ dados.get('roteiro', '') }}</textarea></label>
+        <label>Duração<input name="duracao" maxlength="100" placeholder="Ex.: 4 horas" value="{{ dados.get('duracao', '') }}"></label>
+        <label>Data e horário<input name="horario" type="datetime-local" value="{{ dados.get('horario', '') }}"></label>
+        <label>Valor (R$)<input name="valor" type="number" min="0" step="0.01" value="{{ dados.get('valor', '') }}"></label>
         <button class="campo-largo" type="submit" {% if not prestadores %}disabled{% endif %}>Cadastrar passeio</button>
       </form>
     </section>
+    {% else %}
     <section class="painel"><h2>Novo turista</h2>
       <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <input type="hidden" name="entidade" value="turista">
-        <label>Nome<input name="nome" required maxlength="200"></label>
-        <label>Telefone<input name="telefone" type="tel" maxlength="30"></label>
-        <label>E-mail<input name="email" type="email" maxlength="254"></label>
+        <label>Nome<input name="nome" required maxlength="200" value="{{ dados.get('nome', '') }}"></label>
+        <label>Telefone<input name="telefone" type="tel" maxlength="30" value="{{ dados.get('telefone', '') }}"></label>
+        <label>E-mail<input name="email" type="email" maxlength="254" value="{{ dados.get('email', '') }}"></label>
         <button class="campo-largo" type="submit">Cadastrar turista</button>
       </form>
     </section>
+    {% endif %}
   </main>
   <footer>Descubra Barra Grande</footer>
 </body>
