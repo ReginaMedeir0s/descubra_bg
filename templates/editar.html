@@ -7,23 +7,24 @@
 </head>
 <body>
   <header class="topo"><a class="marca" href="{{ url_for('visualizar') }}">Descubra <strong>Barra Grande</strong></a>
-    <nav><a href="{{ url_for('cadastro') }}">Cadastrar</a><a class="ativo" href="{{ url_for('visualizar') }}">Visualizar dados</a></nav>
+    <nav><a href="{{ url_for('cadastro') }}">Cadastrar</a><a class="ativo" href="{{ url_for('visualizar') }}">Visualizar dados</a><a href="{{ url_for('inicio') }}">Vitrine</a><form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form></nav>
   </header>
   <main>
     <section class="intro"><p class="sobretitulo">Edição</p><h1>Editar {{ rotulo_singular }}</h1></section>
     {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
     <section class="painel">
       <form class="grade cadastro-form" method="post" action="{{ url_for('editar', entidade=entidade, registro_id=registro_id) }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
         {% for campo in campos %}
           <label>{{ campo.label }}
           {% if campo.name == 'id_prestador' %}
             <select name="id_prestador" required><option value="">Selecione</option>{% for p in prestadores %}<option value="{{ p.id_prestador }}" {% if valores.id_prestador|string == p.id_prestador|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
           {% elif campo.type == 'select' %}
-            <select name="{{ campo.name }}">{% for opcao in campo.options %}<option value="{{ opcao }}" {% if valores[campo.name] == opcao %}selected{% endif %}>{{ opcao }}</option>{% endfor %}</select>
+            <select name="{{ campo.name }}"><option value="">Selecione</option>{% if valores[campo.name] and valores[campo.name] not in campo.options %}<option selected>{{ valores[campo.name] }}</option>{% endif %}{% for opcao in campo.options %}<option value="{{ opcao }}" {% if valores[campo.name] == opcao %}selected{% endif %}>{{ opcao }}</option>{% endfor %}</select>
           {% elif campo.type == 'textarea' %}
             <textarea name="{{ campo.name }}" rows="3">{{ valores[campo.name] or '' }}</textarea>
           {% else %}
-            <input name="{{ campo.name }}" type="{{ campo.type }}" value="{{ valores[campo.name] or '' }}" {% if campo.required %}required{% endif %} {% if campo.type == 'number' %}min="0" step="0.01"{% endif %}>
+            <input name="{{ campo.name }}" type="{{ campo.type }}" value="{{ valores[campo.name] if valores[campo.name] is not none else '' }}" {% if campo.required %}required{% endif %} {% if campo.type == 'number' %}min="0" step="0.01"{% endif %}>
           {% endif %}
           </label>
         {% endfor %}

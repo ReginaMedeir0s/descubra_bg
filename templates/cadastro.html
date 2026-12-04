@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="topo"><a class="marca" href="{{ url_for('visualizar') }}">Descubra <strong>Barra Grande</strong></a>
-    <nav><a class="ativo" href="{{ url_for('cadastro') }}">Cadastrar</a><a href="{{ url_for('visualizar') }}">Visualizar dados</a></nav>
+    <nav><a class="ativo" href="{{ url_for('cadastro') }}">Cadastrar</a><a href="{{ url_for('visualizar') }}">Visualizar dados</a><a href="{{ url_for('inicio') }}">Vitrine</a><form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form></nav>
   </header>
   <main>
     <section class="intro"><p class="sobretitulo">Área de cadastro</p><h1>Cadastre passeios, prestadores e turistas</h1>
@@ -16,6 +16,7 @@
     {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
     <section class="painel"><h2>Novo prestador</h2>
       <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <input type="hidden" name="entidade" value="prestador">
         <label>Nome<input name="nome" required maxlength="200"></label>
         <label>Tipo
@@ -31,6 +32,7 @@
     <section class="painel"><h2>Novo passeio</h2>
       {% if not prestadores %}<p class="mensagem aviso">Cadastre um prestador antes de cadastrar um passeio.</p>{% endif %}
       <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <input type="hidden" name="entidade" value="passeio">
         <label>Nome do passeio<input name="passeio" required maxlength="200"></label>
         <label>Prestador<select name="id_prestador" required><option value="">Selecione</option>{% for p in prestadores %}<option value="{{ p.id_prestador }}">{{ p.nome }}</option>{% endfor %}</select></label>
@@ -43,6 +45,7 @@
     </section>
     <section class="painel"><h2>Novo turista</h2>
       <form class="grade cadastro-form" method="post" action="{{ url_for('cadastro') }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <input type="hidden" name="entidade" value="turista">
         <label>Nome<input name="nome" required maxlength="200"></label>
         <label>Telefone<input name="telefone" type="tel" maxlength="30"></label>

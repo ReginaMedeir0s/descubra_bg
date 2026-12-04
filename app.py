@@ -1,12 +1,25 @@
 import os
-from datetime import datetime
+import re
+import secrets
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 import psycopg
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, abort, redirect, render_template, request, session, url_for
 from psycopg.rows import dict_row
 
 app = Flask(__name__)
+admin_password = os.environ.get("ADMIN_PASSWORD", "")
+session_secret = os.environ.get("SESSION_SECRET", "")
+admin_configurado = len(admin_password) >= 16 and len(session_secret) >= 32
+app.config.update(
+    SECRET_KEY=session_secret if admin_configurado else None,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=os.environ.get("RENDER") == "true",
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=4),
+)
+ROTAS_PRIVADAS = {"cadastro", "visualizar", "editar", "sair"}
 
 ENTIDADES = {
     "prestador": {
@@ -135,9 +148,103 @@ def banco_indisponivel(_erro):
     ), 503
 
 
+@app.before_request
+def proteger_administracao():
+    if request.endpoint not in ROTAS_PRIVADAS:
+        return None
+    if not admin_configurado or not session.get("admin"):
+        return redirect(url_for("entrar"), code=303)
+    if request.method == "POST":
+        validar_csrf()
+    return None
+
+
+@app.after_request
+def evitar_cache_administrativo(resposta):
+    if request.endpoint in ROTAS_PRIVADAS or request.endpoint == "entrar":
+        resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+def validar_csrf():
+    esperado = session.get("csrf", "")
+    recebido = request.form.get("csrf", "")
+    if not esperado or not secrets.compare_digest(esperado.encode(), recebido.encode()):
+        abort(400, description="Formulário expirado. Recarregue a página e tente novamente.")
+
+
+@app.route("/entrar", methods=["GET", "POST"])
+def entrar():
+    if not admin_configurado:
+        return render_template(
+            "erro.html",
+            titulo="Área administrativa indisponível",
+            mensagem="Configure ADMIN_PASSWORD e SESSION_SECRET no ambiente do aplicativo.",
+        ), 503
+
+    if session.get("admin"):
+        return redirect(url_for("visualizar"), code=303)
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    if request.method == "POST":
+        validar_csrf()
+        senha = request.form.get("senha", "")
+        if secrets.compare_digest(senha.encode(), admin_password.encode()):
+            session.clear()
+            session.permanent = True
+            session["admin"] = True
+            session["csrf"] = secrets.token_urlsafe(32)
+            return redirect(url_for("visualizar"), code=303)
+        return render_template("entrar.html", erro="Senha incorreta."), 401
+    return render_template("entrar.html")
+
+
+@app.post("/sair")
+def sair():
+    session.clear()
+    return redirect(url_for("inicio"), code=303)
+
+
+def prestadores_com_contato_publico():
+    ids = os.environ.get("PUBLIC_CONTACT_PROVIDER_IDS", "").split(",")
+    autorizados = []
+    for item in ids:
+        valor = item.strip()
+        if re.fullmatch(r"[1-9][0-9]{0,9}", valor) and int(valor) <= 2147483647:
+            autorizados.append(int(valor))
+    return autorizados
+
+
+def preparar_contatos(passeio):
+    telefone = (passeio.pop("telefone", None) or "").strip()
+    email = (passeio.pop("email", None) or "").strip()
+    if re.fullmatch(r"\+?[0-9() .-]+", telefone):
+        digitos = re.sub(r"[^0-9]", "", telefone)
+        if 10 <= len(digitos) <= 15:
+            passeio["telefone"] = telefone
+            passeio["telefone_link"] = ("+" if telefone.startswith("+") else "") + digitos
+    if re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", email):
+        passeio["email"] = email
+
+
 @app.get("/")
 def inicio():
-    return redirect(url_for("visualizar"))
+    autorizados = prestadores_com_contato_publico()
+    with conectar() as conexao:
+        passeios = conexao.execute("""
+            SELECT p.passeio, p.roteiro, p.horario, p.valor, p.duracao,
+                   pr.nome AS prestador,
+                   CASE WHEN pr.id_prestador = ANY(%s::integer[]) THEN pr.telefone END AS telefone,
+                   CASE WHEN pr.id_prestador = ANY(%s::integer[]) THEN pr.email END AS email
+            FROM passeio AS p
+            JOIN prestador AS pr ON pr.id_prestador = p.id_prestador
+            WHERE p.horario IS NULL OR p.horario >= CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'
+            ORDER BY p.horario NULLS LAST, p.id_passeio
+        """, (autorizados, autorizados)).fetchall()
+
+    for passeio in passeios:
+        preparar_contatos(passeio)
+    return render_template("catalogo.html", passeios=passeios)
 
 
 @app.route("/cadastro", methods=["GET", "POST"])

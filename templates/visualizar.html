@@ -7,7 +7,7 @@
 </head>
 <body>
   <header class="topo"><a class="marca" href="{{ url_for('visualizar') }}">Descubra <strong>Barra Grande</strong></a>
-    <nav><a href="{{ url_for('cadastro') }}">Cadastrar</a><a class="ativo" href="{{ url_for('visualizar') }}">Visualizar dados</a></nav>
+    <nav><a href="{{ url_for('cadastro') }}">Cadastrar</a><a class="ativo" href="{{ url_for('visualizar') }}">Visualizar dados</a><a href="{{ url_for('inicio') }}">Vitrine</a><form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form></nav>
   </header>
   <main>
     <section class="intro"><p class="sobretitulo">Registros</p><h1>Dados cadastrados</h1>
@@ -20,9 +20,9 @@
       {% else %}<tr><td colspan="7" class="vazio">Nenhum passeio cadastrado.</td></tr>{% endfor %}</tbody></table></div>
     </section>
     <section class="painel"><div class="titulo-lista"><h2>Prestadores</h2><span>{{ prestadores|length }} registro(s)</span></div>
-      <div class="rolagem"><table><thead><tr><th>Nome</th><th>Tipo</th><th>CPF</th><th>CNPJ</th><th>Telefone</th><th>E-mail</th><th></th></tr></thead><tbody>
-      {% for p in prestadores %}<tr><td>{{ p.nome }}</td><td>{{ p.tipo or '—' }}</td><td>{{ p.cpf or '—' }}</td><td>{{ p.cnpj or '—' }}</td><td>{{ p.telefone or '—' }}</td><td>{{ p.email or '—' }}</td><td><a href="{{ url_for('editar', entidade='prestador', registro_id=p.id_prestador) }}">Editar</a></td></tr>
-      {% else %}<tr><td colspan="7" class="vazio">Nenhum prestador cadastrado.</td></tr>{% endfor %}</tbody></table></div>
+      <div class="rolagem"><table><thead><tr><th>ID</th><th>Nome</th><th>Tipo</th><th>CPF</th><th>CNPJ</th><th>Telefone</th><th>E-mail</th><th></th></tr></thead><tbody>
+      {% for p in prestadores %}<tr><td>{{ p.id_prestador }}</td><td>{{ p.nome }}</td><td>{{ p.tipo or '—' }}</td><td>{{ p.cpf or '—' }}</td><td>{{ p.cnpj or '—' }}</td><td>{{ p.telefone or '—' }}</td><td>{{ p.email or '—' }}</td><td><a href="{{ url_for('editar', entidade='prestador', registro_id=p.id_prestador) }}">Editar</a></td></tr>
+      {% else %}<tr><td colspan="8" class="vazio">Nenhum prestador cadastrado.</td></tr>{% endfor %}</tbody></table></div>
     </section>
     <section class="painel"><div class="titulo-lista"><h2>Turistas</h2><span>{{ turistas|length }} registro(s)</span></div>
       <div class="rolagem"><table><thead><tr><th>Nome</th><th>Telefone</th><th>E-mail</th><th></th></tr></thead><tbody>

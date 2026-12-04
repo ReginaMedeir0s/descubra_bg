@@ -56,3 +56,27 @@ footer { padding: 20px; background: var(--verde); color: white; text-align: cent
   .grade { grid-template-columns: 1fr; }
   .campo-largo { grid-column: auto; }
 }
+
+nav { align-items: center; }
+nav form { margin: 0; }
+nav .sair { min-height: 0; padding: 0; background: transparent; color: var(--verde); }
+.pagina-erro form .acoes { margin-top: 16px; }
+.vitrine-intro {
+  border-radius: 24px;
+  padding: clamp(24px, 6vw, 70px);
+  margin: 8px 0 34px;
+  color: #173f35;
+  background: radial-gradient(ellipse at 96% 4%, #faf0d4, transparent 62%),
+              linear-gradient(125deg, #c7ebe2, #eaf3e9);
+}
+.vitrine-intro h1 { margin: 6px 0 12px; font-size: clamp(2.1rem, 6vw, 4.1rem); line-height: 1.08; }
+.vitrine-intro p:not(.sobretitulo) { max-width: 52ch; }
+.cartoes-passeios { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 18px; }
+.cartao-passeio { display: flex; flex-direction: column; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cartao-passeio h3 { margin: 4px 0 8px; color: var(--verde); font-size: 1.35rem; }
+.cartao-passeio .roteiro { white-space: pre-line; }
+.cartao-passeio dl { display: flex; flex-wrap: wrap; gap: 14px 22px; }
+.cartao-passeio dt { color: var(--suave); font-size: .88rem; }
+.cartao-passeio dd { margin: 0; font-weight: 700; }
+.cartao-passeio .contatos { flex-wrap: wrap; margin-top: auto; padding-top: 12px; }
+.cartao-passeio .contatos p { color: var(--suave); margin: 0; }
