@@ -1,47 +1,23 @@
 # Descubra BG
 
-Aplicacao Flask para cadastro, consulta e edicao de passeios, prestadores e turistas no Neon.
+Catálogo de pacotes em Barra Grande. O aplicativo usa Flask e o banco PostgreSQL do Neon.
 
-## Páginas
+- `/` mostra os pacotes oferecidos e os contatos autorizados.
+- `/adicionar` cadastra prestadores e pacotes na mesma página.
+- `/pacotes/editar` permite editar ou apagar pacotes. A exclusão exige confirmação.
 
-- `/` mostra a vitrine pública com passeios futuros ou com horário a combinar. A confirmação de vagas é feita com o prestador.
-- `/entrar` abre o login para acessar as três páginas administrativas.
-- `/cadastro` cadastra prestadores, passeios e turistas.
-- `/visualizar` lista os tres tipos de registro.
-- `/editar/<entidade>/<id>` abre a edicao do registro escolhido.
-
-O sistema usa somente os campos existentes nas tabelas `passeio`, `prestador` e `turista`. Como os IDs inteiros nao possuem valor padrao no banco, o aplicativo gera o proximo ID dentro de uma transacao com bloqueio da tabela.
-
-## Executar localmente
-
-1. Instale Python 3.10 ou superior.
-2. Crie e ative um ambiente virtual e instale as dependencias:
-
-   ```powershell
-   py -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
-
-3. Configure a variavel `DATABASE_URL` com a URL PostgreSQL do Neon no PowerShell.
-4. Execute `python app.py` e abra `http://127.0.0.1:5000`.
+As páginas de gerenciamento pedem a senha de acesso no próprio formulário quando necessário. Depois de entrar, a sessão permite usar as duas páginas. O site não cadastra turistas nem altera a tabela de turistas existente.
 
 ## Render
 
-- Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn app:app`
-- Environment variable: `DATABASE_URL` com a URL do Neon
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `gunicorn app:app`
+- `DATABASE_URL`: URL de conexão do Neon.
+- `ADMIN_PASSWORD`: senha longa e exclusiva, com pelo menos 16 caracteres. Para gerar uma senha, execute `python -c "import secrets; print(secrets.token_urlsafe(24))"`.
+- `PUBLIC_CONTACT_PROVIDER_IDS`: IDs dos prestadores que autorizaram a publicação do telefone e do e-mail comerciais, separados por vírgula. Sem essa variável, os contatos ficam ocultos.
 
-### Administração e contatos comerciais
+Defina as variáveis em **Environment** e use **Save and deploy**. Para consultar os IDs dos prestadores no Neon, execute `SELECT id_prestador, nome FROM prestador ORDER BY id_prestador;`.
 
-Em **Environment** no Render, mantenha `DATABASE_URL` e adicione:
+## Execução local
 
-| Variável | Valor |
-| --- | --- |
-| `ADMIN_PASSWORD` | Senha longa e exclusiva, com pelo menos 16 caracteres |
-| `SESSION_SECRET` | Segredo aleatório com pelo menos 32 caracteres. Gere um com `python -c "import secrets; print(secrets.token_hex(32))"` |
-| `PUBLIC_CONTACT_PROVIDER_IDS` | IDs dos prestadores que autorizaram publicar os contatos comerciais, separados por vírgula. Exemplo: `1,3`. Os IDs aparecem na tabela de prestadores da administração. |
-
-Use **Save and deploy** para aplicar os valores. Em execução local, configure essas mesmas variáveis no ambiente do terminal. A administração fica bloqueada até a configuração da senha e do segredo. A vitrine omite os contatos enquanto não houver prestadores autorizados. Confirme que telefone e e-mail cadastrados de cada prestador autorizado são os canais que ele deseja divulgar.
-
-A tabela `turista` recebida nao possui uma coluna que a relacione a um passeio. Por isso, o aplicativo cadastra e edita turistas como registros separados, conforme o esquema atual.
+Instale as dependências com `pip install -r requirements.txt`, configure as variáveis no terminal, execute `python app.py` e abra `http://127.0.0.1:5000`.

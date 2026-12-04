@@ -9,18 +9,23 @@
 <body class="pagina-vitrine">
   <header class="topo">
     <a class="marca" href="{{ url_for('inicio') }}"><strong>Descubra BG</strong></a>
-    <nav aria-label="Navegação principal"><a href="#passeios">Passeios</a><a href="{{ url_for('entrar') }}">Área administrativa</a></nav>
+    <nav aria-label="Navegação principal">
+      <a href="{{ url_for('inicio') }}">Pacotes</a>
+      <a href="{{ url_for('cadastro') }}">Adicionar pacotes e prestadores</a>
+      <a href="{{ url_for('editar') }}">Editar ou apagar pacotes</a>
+      {% if session.get('admin') %}<form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form>{% endif %}
+    </nav>
   </header>
   <main class="vitrine">
     <section class="vitrine-intro">
       <p class="sobretitulo">Barra Grande · Piauí</p>
-      <h1>Passeios em Barra Grande</h1>
+      <h1>Pacotes em Barra Grande</h1>
       <p>Explore os roteiros da região e fale com o prestador para confirmar vagas e combinar sua reserva.</p>
-      <a class="botao" href="#passeios">Ver passeios oferecidos</a>
+      <a class="botao" href="#passeios">Ver pacotes</a>
     </section>
 
     <section id="passeios" aria-labelledby="titulo-passeios">
-      <h2 id="titulo-passeios">Passeios oferecidos</h2>
+      <h2 id="titulo-passeios">Pacotes oferecidos</h2>
       <div class="cartoes-passeios">
         {% for passeio in passeios %}
         <article class="painel cartao-passeio">

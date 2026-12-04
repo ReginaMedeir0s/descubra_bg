@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 import secrets
@@ -11,15 +12,21 @@ from psycopg.rows import dict_row
 app = Flask(__name__)
 admin_password = os.environ.get("ADMIN_PASSWORD", "")
 session_secret = os.environ.get("SESSION_SECRET", "")
-admin_configurado = len(admin_password) >= 16 and len(session_secret) >= 32
+admin_configurado = len(admin_password) >= 16
+session_key = hashlib.sha256(
+    f"descubra-bg-session:{session_secret}:{admin_password}".encode()
+).hexdigest() if admin_configurado else None
 app.config.update(
-    SECRET_KEY=session_secret if admin_configurado else None,
+    SECRET_KEY=session_key,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=os.environ.get("RENDER") == "true",
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=4),
 )
-ROTAS_PRIVADAS = {"cadastro", "visualizar", "editar", "sair"}
+PAGINAS_ADMIN = {
+    "cadastro": ("cadastro.html", "Adicionar pacotes e prestadores"),
+    "editar": ("editar.html", "Editar ou apagar pacotes"),
+}
 
 ENTIDADES = {
     "prestador": {
@@ -48,17 +55,6 @@ ENTIDADES = {
             {"name": "valor", "label": "Valor (R$)", "type": "number"},
             {"name": "duracao", "label": "Duração", "type": "text"},
             {"name": "id_prestador", "label": "Prestador", "type": "select-prestador", "required": True},
-        ],
-    },
-    "turista": {
-        "tabela": "turista",
-        "id": "id_turista",
-        "rotulo": "Turistas",
-        "singular": "turista",
-        "campos": [
-            {"name": "nome", "label": "Nome", "type": "text", "required": True},
-            {"name": "telefone", "label": "Telefone", "type": "tel"},
-            {"name": "email", "label": "E-mail", "type": "email"},
         ],
     },
 }
@@ -98,7 +94,10 @@ def converter_formulario(entidade, formulario):
         valor = formulario.get(nome, "").strip()
         if campo["type"] == "number":
             try:
-                valores[nome] = Decimal(valor) if valor else None
+                numero = Decimal(valor) if valor else None
+                if numero is not None and (not numero.is_finite() or numero < 0):
+                    raise InvalidOperation
+                valores[nome] = numero
             except InvalidOperation:
                 raise ValueError("Informe um valor numérico válido.")
         elif campo["type"] == "datetime-local":
@@ -150,18 +149,47 @@ def banco_indisponivel(_erro):
 
 @app.before_request
 def proteger_administracao():
-    if request.endpoint not in ROTAS_PRIVADAS:
+    pagina = PAGINAS_ADMIN.get(request.endpoint)
+    if pagina is None:
         return None
-    if not admin_configurado or not session.get("admin"):
-        return redirect(url_for("entrar"), code=303)
+    template, titulo = pagina
+
+    if not admin_configurado:
+        return render_template(
+            template, bloqueado=True, titulo=titulo,
+            mensagem="Para liberar esta página, defina ADMIN_PASSWORD no Render.",
+        ), 503
+
+    if session.get("admin"):
+        if request.method == "POST":
+            validar_csrf()
+        return None
+
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+
+    erro = ""
     if request.method == "POST":
         validar_csrf()
-    return None
+        if request.form.get("acao") != "entrar":
+            abort(403)
+        senha = request.form.get("senha", "")
+        if secrets.compare_digest(senha.encode(), admin_password.encode()):
+            session.clear()
+            session.permanent = True
+            session["admin"] = True
+            session["csrf"] = secrets.token_urlsafe(32)
+            return redirect(url_for(request.endpoint), code=303)
+        erro = "Senha incorreta."
+
+    return render_template(
+        template, bloqueado=True, titulo=titulo, pode_entrar=True, erro=erro,
+    ), 401 if erro else 200
 
 
 @app.after_request
 def evitar_cache_administrativo(resposta):
-    if request.endpoint in ROTAS_PRIVADAS or request.endpoint == "entrar":
+    if request.endpoint in PAGINAS_ADMIN or request.endpoint == "sair":
         resposta.headers["Cache-Control"] = "no-store"
     return resposta
 
@@ -173,38 +201,9 @@ def validar_csrf():
         abort(400, description="Formulário expirado. Recarregue a página e tente novamente.")
 
 
-@app.route("/entrar", methods=["GET", "POST"])
-def entrar():
-    if not admin_configurado:
-        return render_template(
-            "erro.html",
-            titulo="Área administrativa indisponível",
-            mensagem=(
-                "Para habilitar cadastro e edição, abra Environment no painel do Render. "
-                "Defina ADMIN_PASSWORD com pelo menos 16 caracteres e SESSION_SECRET "
-                "com uma chave aleatória de pelo menos 32 caracteres. Depois salve e publique."
-            ),
-        ), 503
-
-    if session.get("admin"):
-        return redirect(url_for("visualizar"), code=303)
-    if "csrf" not in session:
-        session["csrf"] = secrets.token_urlsafe(32)
-    if request.method == "POST":
-        validar_csrf()
-        senha = request.form.get("senha", "")
-        if secrets.compare_digest(senha.encode(), admin_password.encode()):
-            session.clear()
-            session.permanent = True
-            session["admin"] = True
-            session["csrf"] = secrets.token_urlsafe(32)
-            return redirect(url_for("visualizar"), code=303)
-        return render_template("entrar.html", erro="Senha incorreta."), 401
-    return render_template("entrar.html")
-
-
 @app.post("/sair")
 def sair():
+    validar_csrf()
     session.clear()
     return redirect(url_for("inicio"), code=303)
 
@@ -251,13 +250,12 @@ def inicio():
     return render_template("catalogo.html", passeios=passeios)
 
 
-@app.route("/cadastro", methods=["GET", "POST"])
+@app.get("/cadastro")
+@app.route("/adicionar", methods=["GET", "POST"])
 def cadastro():
     erro = ""
     dados = request.form
-    entidade = request.args.get("tipo", "prestador")
-    if entidade not in ENTIDADES:
-        entidade = "prestador"
+    entidade = ""
 
     if request.method == "POST":
         entidade = dados.get("entidade", "")
@@ -276,7 +274,7 @@ def cadastro():
                     f'INSERT INTO "{config["tabela"]}" ({colunas_sql}) VALUES ({marcadores})',
                     valores_sql,
                 )
-            return redirect(url_for("visualizar", sucesso=f'{config["singular"]}_cadastrado'))
+            return redirect(url_for("cadastro", sucesso=entidade), code=303)
         except ValueError as exc:
             erro = str(exc)
         except psycopg.errors.ForeignKeyViolation:
@@ -288,95 +286,89 @@ def cadastro():
         "cadastro.html",
         entidade=entidade,
         dados=dados,
+        sucesso=request.args.get("sucesso"),
         prestadores=prestadores,
         erro=erro,
     ), 400 if erro else 200
 
 
 @app.get("/visualizar")
-def visualizar():
+@app.get("/entrar")
+def administracao_antiga():
+    return redirect(url_for("editar"), code=303)
+
+
+@app.get("/editar/passeio/<int:registro_id>")
+def edicao_antiga(registro_id):
+    return redirect(url_for("editar", pacote=registro_id), code=303)
+
+
+@app.route("/pacotes/editar", methods=["GET", "POST"])
+def editar():
+    registro_id = request.args.get("pacote", type=int)
+    if "pacote" in request.args and registro_id is None:
+        abort(404)
+
+    config = ENTIDADES["passeio"]
+    erro = ""
+    status = 200
+    if request.method == "POST":
+        if registro_id is None:
+            abort(400)
+        acao = request.form.get("acao")
+        try:
+            with conectar() as conexao:
+                if acao == "apagar":
+                    resultado = conexao.execute(
+                        "DELETE FROM passeio WHERE id_passeio = %s", (registro_id,)
+                    )
+                elif acao == "salvar":
+                    valores = converter_formulario("passeio", request.form)
+                    resultado = conexao.execute("""
+                        UPDATE passeio
+                        SET passeio = %(passeio)s, roteiro = %(roteiro)s, horario = %(horario)s,
+                            valor = %(valor)s, duracao = %(duracao)s, id_prestador = %(id_prestador)s
+                        WHERE id_passeio = %(registro_id)s
+                    """, {**valores, "registro_id": registro_id})
+                else:
+                    abort(400)
+                if resultado.rowcount == 0:
+                    abort(404)
+            return redirect(url_for("editar", sucesso=acao), code=303)
+        except ValueError as exc:
+            erro, status = str(exc), 400
+        except psycopg.errors.ForeignKeyViolation:
+            if acao == "apagar":
+                erro = "Este pacote está vinculado a outro registro e não pode ser apagado."
+            else:
+                erro = "O prestador selecionado não está cadastrado."
+            status = 409
+
     with conectar() as conexao:
-        passeios = conexao.execute("""
-            SELECT p.id_passeio, p.passeio, p.roteiro, p.horario, p.valor,
-                   p.duracao, p.id_prestador, pr.nome AS prestador
+        pacotes = conexao.execute("""
+            SELECT p.id_passeio, p.passeio, p.horario, pr.nome AS prestador
             FROM passeio AS p
             LEFT JOIN prestador AS pr ON pr.id_prestador = p.id_prestador
             ORDER BY p.id_passeio
         """).fetchall()
-        prestadores = conexao.execute("""
-            SELECT id_prestador, nome, tipo, cpf, cnpj, telefone, email
-            FROM prestador ORDER BY id_prestador
-        """).fetchall()
-        turistas = conexao.execute("""
-            SELECT id_turista, nome, telefone, email
-            FROM turista ORDER BY id_turista
-        """).fetchall()
-
-    mensagens = {
-        "prestador_cadastrado": "Prestador cadastrado.",
-        "passeio_cadastrado": "Passeio cadastrado.",
-        "turista_cadastrado": "Turista cadastrado.",
-        "prestador_atualizado": "Prestador atualizado.",
-        "passeio_atualizado": "Passeio atualizado.",
-        "turista_atualizado": "Turista atualizado.",
-    }
-    aviso = mensagens.get(request.args.get("sucesso"), "")
-    return render_template(
-        "visualizar.html",
-        passeios=passeios,
-        prestadores=prestadores,
-        turistas=turistas,
-        aviso=aviso,
-    )
-
-
-@app.route("/editar/<entidade>/<int:registro_id>", methods=["GET", "POST"])
-def editar(entidade, registro_id):
-    if entidade not in ENTIDADES:
-        abort(404)
-    config = ENTIDADES[entidade]
-    erro = ""
-
-    if request.method == "POST":
-        try:
-            valores = converter_formulario(entidade, request.form)
-            campos = [campo["name"] for campo in config["campos"]]
-            atribuicoes = ", ".join(f'"{campo}" = %s' for campo in campos)
-            parametros = [valores[campo] for campo in campos] + [registro_id]
-            with conectar() as conexao:
-                resultado = conexao.execute(
-                    f'UPDATE "{config["tabela"]}" SET {atribuicoes} WHERE "{config["id"]}" = %s',
-                    parametros,
-                )
-                if resultado.rowcount == 0:
-                    abort(404)
-            return redirect(url_for("visualizar", sucesso=f'{config["singular"]}_atualizado'))
-        except ValueError as exc:
-            erro = str(exc)
-        except psycopg.errors.ForeignKeyViolation:
-            erro = "O prestador selecionado não está cadastrado."
-
-    with conectar() as conexao:
-        registro = conexao.execute(
-            f'SELECT * FROM "{config["tabela"]}" WHERE "{config["id"]}" = %s',
-            (registro_id,),
-        ).fetchone()
-        prestadores = obter_prestadores(conexao) if entidade == "passeio" else []
-
-    if registro is None:
-        abort(404)
+        valores, prestadores = None, []
+        if registro_id is not None:
+            registro = conexao.execute("""
+                SELECT passeio, roteiro, horario, valor, duracao, id_prestador
+                FROM passeio WHERE id_passeio = %s
+            """, (registro_id,)).fetchone()
+            if registro is None:
+                abort(404)
+            valores = valores_para_formulario("passeio", registro)
+            prestadores = obter_prestadores(conexao)
+            if erro and request.form.get("acao") == "salvar":
+                valores.update(request.form)
 
     return render_template(
-        "editar.html",
-        entidade=entidade,
-        rotulo=config["rotulo"],
-        rotulo_singular=config["singular"],
-        campos=config["campos"],
-        valores=valores_para_formulario(entidade, registro),
-        prestadores=prestadores,
-        registro_id=registro_id,
-        erro=erro,
-    ), 400 if erro else 200
+        "editar.html", pacotes=pacotes, valores=valores, prestadores=prestadores,
+        campos=config["campos"], registro_id=registro_id, erro=erro,
+        sucesso=request.args.get("sucesso"),
+    ), status
 
 
 if __name__ == "__main__":

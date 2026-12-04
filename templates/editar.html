@@ -2,19 +2,43 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Editar {{ rotulo }} | Descubra BG</title>
+  <title>Editar ou apagar pacotes | Descubra BG</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header class="topo"><a class="marca" href="{{ url_for('visualizar') }}">Descubra <strong>Barra Grande</strong></a>
-    <nav><a href="{{ url_for('cadastro') }}">Cadastrar</a><a class="ativo" href="{{ url_for('visualizar') }}">Visualizar dados</a><a href="{{ url_for('inicio') }}">Vitrine</a><form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form></nav>
+    <nav aria-label="Navegação principal">
+      <a href="{{ url_for('inicio') }}">Pacotes</a>
+      <a href="{{ url_for('cadastro') }}">Adicionar pacotes e prestadores</a>
+      <a href="{{ url_for('editar') }}">Editar ou apagar pacotes</a>
+      {% if session.get('admin') %}<form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="sair" type="submit">Sair</button></form>{% endif %}
+    </nav>
   </header>
   <main>
-    <section class="intro"><p class="sobretitulo">Edição</p><h1>Editar {{ rotulo_singular }}</h1></section>
-    {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
+    <section class="intro"><h1>Editar ou apagar pacotes</h1></section>
+    {% if bloqueado %}
     <section class="painel">
-      <form class="grade cadastro-form" method="post" action="{{ url_for('editar', entidade=entidade, registro_id=registro_id) }}">
+      {% if pode_entrar %}
+      <form method="post" action="{{ url_for('editar') }}">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <input type="hidden" name="acao" value="entrar">
+        {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
+        <label>Senha de acesso<input type="password" name="senha" autocomplete="current-password" required></label>
+        <p><button type="submit">Liberar acesso</button></p>
+      </form>
+      {% else %}<p class="mensagem aviso">{{ mensagem }}</p>{% endif %}
+    </section>
+    {% else %}
+    {% if erro %}<p class="mensagem erro" role="alert">{{ erro }}</p>{% endif %}
+    {% if sucesso == 'salvar' %}<p class="mensagem sucesso" role="status">Pacote atualizado.</p>{% endif %}
+    {% if sucesso == 'apagar' %}<p class="mensagem sucesso" role="status">Pacote apagado.</p>{% endif %}
+
+    {% if valores is not none %}
+    <section class="painel" id="formulario">
+      <h2>Editar pacote</h2>
+      <form class="grade" method="post" action="{{ url_for('editar', pacote=registro_id) }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <input type="hidden" name="acao" value="salvar">
         {% for campo in campos %}
           <label>{{ campo.label }}
           {% if campo.name == 'id_prestador' %}
@@ -28,9 +52,40 @@
           {% endif %}
           </label>
         {% endfor %}
-        <div class="acoes campo-largo"><button type="submit">Salvar alterações</button><a href="{{ url_for('visualizar') }}">Cancelar</a></div>
+        <div class="acoes campo-largo"><button type="submit">Salvar alterações</button><a href="{{ url_for('editar') }}">Cancelar</a></div>
       </form>
     </section>
+    {% endif %}
+
+    <section class="painel" aria-labelledby="lista-pacotes">
+      <h2 id="lista-pacotes">Pacotes cadastrados</h2>
+      {% if pacotes %}
+      <div class="rolagem"><table>
+        <thead><tr><th scope="col">Pacote</th><th scope="col">Prestador</th><th scope="col">Horário</th><th scope="col">Ações</th></tr></thead>
+        <tbody>
+          {% for pacote in pacotes %}
+          <tr>
+            <td>{{ pacote.passeio or 'Pacote sem nome' }}</td>
+            <td>{{ pacote.prestador or '—' }}</td>
+            <td>{{ pacote.horario.strftime('%d/%m/%Y às %H:%M') if pacote.horario else 'A combinar' }}</td>
+            <td>
+              <a href="{{ url_for('editar', pacote=pacote.id_passeio, _anchor='formulario') }}">Editar</a>
+              <details>
+                <summary>Apagar</summary>
+                <form method="post" action="{{ url_for('editar', pacote=pacote.id_passeio) }}">
+                  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+                  <p>Confirma apagar este pacote?</p>
+                  <button name="acao" value="apagar" type="submit">Confirmar exclusão</button>
+                </form>
+              </details>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<p>Nenhum pacote cadastrado.</p>{% endif %}
+    </section>
+    {% endif %}
   </main>
   <footer>Descubra Barra Grande</footer>
 </body>
