@@ -36,11 +36,11 @@ ENTIDADES = {
         "singular": "prestador",
         "campos": [
             {"name": "nome", "label": "Nome", "type": "text", "required": True},
-            {"name": "tipo", "label": "Tipo", "type": "select", "options": ["Pessoa Física", "Pessoa Jurídica"]},
+            {"name": "tipo", "label": "Tipo", "type": "select", "options": ["Pessoa Física", "Pessoa Jurídica"], "required": True},
             {"name": "cpf", "label": "CPF", "type": "text"},
             {"name": "cnpj", "label": "CNPJ", "type": "text"},
-            {"name": "telefone", "label": "Telefone", "type": "tel"},
-            {"name": "email", "label": "E-mail", "type": "email"},
+            {"name": "telefone", "label": "Telefone", "type": "tel", "required": True},
+            {"name": "email", "label": "E-mail", "type": "email", "required": True},
         ],
     },
     "passeio": {
@@ -113,10 +113,41 @@ def converter_formulario(entidade, formulario):
         else:
             valores[nome] = valor or None
 
-        if campo.get("required") and not valores[nome]:
+        if campo.get("required") and valores[nome] is None:
             raise ValueError(f"Preencha o campo {campo['label'].lower()}.")
 
+    if entidade == "prestador":
+        tipo = valores["tipo"]
+        if tipo not in ("Pessoa Física", "Pessoa Jurídica"):
+            raise ValueError("Selecione um tipo de prestador válido.")
+        campo, outro = ("cpf", "cnpj") if tipo == "Pessoa Física" else ("cnpj", "cpf")
+        if valores[outro]:
+            raise ValueError("Informe apenas o documento correspondente ao tipo de pessoa.")
+        documento = re.sub(r"[. /-]", "", valores[campo] or "")
+        if not documento_valido(documento, campo):
+            raise ValueError(f"Informe um {campo.upper()} válido.")
+        valores[campo] = documento
+        telefone = valores["telefone"]
+        if not re.fullmatch(r"\+?[0-9() .-]+", telefone) or not 10 <= len(re.sub(r"[^0-9]", "", telefone)) <= 15:
+            raise ValueError("Informe um telefone válido.")
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", valores["email"]):
+            raise ValueError("Informe um e-mail válido.")
     return valores
+
+
+def documento_valido(documento, campo):
+    tamanho = 11 if campo == "cpf" else 14
+    if not re.fullmatch(r"[0-9]{" + str(tamanho) + r"}", documento) or len(set(documento)) == 1:
+        return False
+    base = [int(d) for d in documento[:-2]]
+    pesos = [list(range(10, 1, -1)), list(range(11, 1, -1))] if campo == "cpf" else [
+        [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+        [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+    ]
+    for lista in pesos:
+        resto = sum(d * p for d, p in zip(base, lista)) % 11
+        base.append(0 if resto < 2 else 11 - resto)
+    return "".join(map(str, base)) == documento
 
 
 def valores_para_formulario(entidade, registro):
@@ -266,6 +297,14 @@ def cadastro():
             valores = converter_formulario(entidade, dados)
             with conectar() as conexao:
                 novo_id = proximo_id(conexao, config["tabela"], config["id"])
+                if entidade == "prestador":
+                    campo = "cpf" if valores["tipo"] == "Pessoa Física" else "cnpj"
+                    duplicado = conexao.execute(
+                        f"SELECT 1 FROM prestador WHERE regexp_replace({campo}::text, '[^0-9]', '', 'g') = %s LIMIT 1",
+                        (valores[campo],),
+                    ).fetchone()
+                    if duplicado:
+                        raise ValueError(f"Já existe um prestador com este {campo.upper()}.")
                 campos = [campo["name"] for campo in config["campos"]]
                 colunas_sql = ", ".join([f'"{config["id"]}"'] + [f'"{campo}"' for campo in campos])
                 valores_sql = [novo_id] + [valores[campo] for campo in campos]
@@ -277,6 +316,8 @@ def cadastro():
             return redirect(url_for("cadastro", sucesso=entidade), code=303)
         except ValueError as exc:
             erro = str(exc)
+        except psycopg.errors.UniqueViolation:
+            erro = "Já existe um cadastro com este documento ou identificador."
         except psycopg.errors.ForeignKeyViolation:
             erro = "O prestador selecionado não está cadastrado."
 
