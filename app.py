@@ -237,13 +237,13 @@ def inicio():
         passeios = conexao.execute("""
             SELECT p.passeio, p.roteiro, p.horario, p.valor, p.duracao,
                    pr.nome AS prestador,
-                   CASE WHEN pr.id_prestador = ANY(%s::integer[]) THEN pr.telefone END AS telefone,
+                   pr.telefone,
                    CASE WHEN pr.id_prestador = ANY(%s::integer[]) THEN pr.email END AS email
             FROM passeio AS p
             JOIN prestador AS pr ON pr.id_prestador = p.id_prestador
             WHERE p.horario IS NULL OR p.horario >= CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'
             ORDER BY p.horario NULLS LAST, p.id_passeio
-        """, (autorizados, autorizados)).fetchall()
+        """, (autorizados,)).fetchall()
 
     for passeio in passeios:
         preparar_contatos(passeio)

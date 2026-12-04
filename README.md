@@ -2,7 +2,7 @@
 
 Catálogo de pacotes em Barra Grande. O aplicativo usa Flask e o banco PostgreSQL do Neon.
 
-- `/` mostra os pacotes oferecidos e os contatos autorizados.
+- `/` mostra os pacotes oferecidos e os telefones cadastrados para a demonstração.
 - `/adicionar` cadastra prestadores e pacotes na mesma página.
 - `/pacotes/editar` permite editar ou apagar pacotes. A exclusão exige confirmação.
 
@@ -14,7 +14,7 @@ As páginas de gerenciamento pedem a senha de acesso no próprio formulário qua
 - Start Command: `gunicorn app:app`
 - `DATABASE_URL`: URL de conexão do Neon.
 - `ADMIN_PASSWORD`: senha longa e exclusiva, com pelo menos 16 caracteres. Para gerar uma senha, execute `python -c "import secrets; print(secrets.token_urlsafe(24))"`.
-- `PUBLIC_CONTACT_PROVIDER_IDS`: IDs dos prestadores que autorizaram a publicação do telefone e do e-mail comerciais, separados por vírgula. Sem essa variável, os contatos ficam ocultos.
+- `PUBLIC_CONTACT_PROVIDER_IDS`: Configuração opcional para exibir e-mails. Informe os IDs dos prestadores separados por vírgula. Os telefones cadastrados aparecem sem essa configuração.
 
 Defina as variáveis em **Environment** e use **Save and deploy**. Para consultar os IDs dos prestadores no Neon, execute `SELECT id_prestador, nome FROM prestador ORDER BY id_prestador;`.
 
