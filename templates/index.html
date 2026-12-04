@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#173f35">
+    <title>Descubra BG | Passeios</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+    {% set dados = edicao or {} %}
+    <header class="topo">
+        <a class="marca" href="{{ url_for('inicio') }}"><span class="marca-icone">BG</span><span>Descubra <strong>Barra Grande</strong></span></a>
+        <nav aria-label="Navegação principal">
+            <a href="#cadastro">Cadastrar passeio</a><a href="#lista">Passeios</a><a href="#prestadores">Prestadores</a>
+        </nav>
+    </header>
+    <main>
+        <section class="apresentacao"><p class="sobretitulo">Experiências em Barra Grande</p><h1>Encontre seu próximo passeio.</h1><p>Consulte os pacotes disponíveis e conheça quem oferece cada experiência.</p></section>
+        {% if aviso %}<div class="mensagem erro" role="alert">{{ aviso }}</div>{% endif %}
+        <section class="painel" id="cadastro" aria-labelledby="titulo-form">
+            <div class="cabecalho-secao"><div><p class="sobretitulo">Gerenciamento</p><h2 id="titulo-form">{{ 'Editar passeio' if dados.id_passeio else 'Cadastrar passeio' }}</h2></div></div>
+            {% if not prestadores %}<div class="mensagem aviso" role="status">Cadastre ou disponibilize um prestador no banco antes de cadastrar um passeio.</div>{% endif %}
+            <form class="cadastro" method="post" action="{{ url_for('salvar', id_passeio=dados.id_passeio) if dados.id_passeio else url_for('salvar') }}">
+                <label>Nome do passeio<input name="passeio" maxlength="200" value="{{ dados.passeio or '' }}" autocomplete="off" required></label>
+                <label class="campo-largo">Roteiro<textarea name="roteiro" rows="3" maxlength="3000" required>{{ dados.roteiro or '' }}</textarea></label>
+                <label>Duração<input name="duracao" maxlength="100" placeholder="Ex.: 5 horas" value="{{ dados.duracao or '' }}" required></label>
+                <label>Valor (R$)<input name="valor" type="number" min="0" max="99999999.99" step="0.01" value="{{ dados.valor if dados.valor is defined and dados.valor is not none else '' }}" required></label>
+                <label class="campo-largo">Prestador<select name="id_prestador" required><option value="">Selecione um prestador</option>{% for pr in prestadores %}<option value="{{ pr.id_prestador }}" {% if dados.id_prestador|string == pr.id_prestador|string %}selected{% endif %}>{{ pr.nome }}</option>{% endfor %}</select></label>
+                <div class="acoes campo-largo"><button type="submit" {% if not prestadores %}disabled{% endif %}>{{ 'Salvar alterações' if dados.id_passeio else 'Cadastrar passeio' }}</button>{% if dados.id_passeio %}<a class="link-secundario" href="{{ url_for('inicio') }}">Cancelar edição</a>{% endif %}</div>
+            </form>
+        </section>
+        <section class="painel" id="lista" aria-labelledby="titulo-lista">
+            <div class="cabecalho-secao"><div><p class="sobretitulo">Catálogo</p><h2 id="titulo-lista">Passeios disponíveis</h2></div><span class="contador">{{ passeios|length }} passeio(s)</span></div>
+            <div class="cartoes">{% for p in passeios %}
+                <article class="cartao"><div class="cartao-topo"><span class="tag">Pacote de passeio</span><span class="preco">{% if p.valor is not none %}R$ {{ '%.2f'|format(p.valor)|replace('.', ',') }}{% else %}A consultar{% endif %}</span></div>
+                    <h3>{{ p.passeio }}</h3><p class="roteiro">{{ p.roteiro or '' }}</p>
+                    <dl><div><dt>Duração</dt><dd>{{ p.duracao or 'A informar' }}</dd></div><div><dt>Prestador</dt><dd>{{ p.prestador }}</dd></div></dl>
+                    <div class="acoes cartao-acoes"><a class="botao-link" href="{{ url_for('editar', id_passeio=p.id_passeio) }}">Editar passeio</a><form class="excluir" method="post" data-nome="{{ p.passeio }}" action="{{ url_for('excluir', id_passeio=p.id_passeio) }}"><button class="botao-perigo" type="submit">Excluir</button></form></div>
+                </article>
+            {% else %}<p class="vazio">Ainda não há passeios cadastrados.</p>{% endfor %}</div>
+        </section>
+        <section class="painel secao-prestadores" id="prestadores" aria-labelledby="titulo-prestadores"><p class="sobretitulo">Parceiros</p><h2 id="titulo-prestadores">Prestadores cadastrados</h2><p>Os prestadores existentes aparecem no formulário de passeio. O projeto atual não contém rotas para criar, consultar ou editar prestadores.</p>
+            {% if prestadores %}<ul class="lista-prestadores">{% for pr in prestadores %}<li>{{ pr.nome }}</li>{% endfor %}</ul>{% else %}<p class="vazio">Nenhum prestador disponível no banco.</p>{% endif %}
+        </section>
+        <p class="nota">A gestão de turistas e o cadastro/edição de prestadores precisam das rotas e campos correspondentes da API.</p>
+    </main>
+    <footer>Descubra Barra Grande · Administração de passeios</footer>
+</body>
+</html>
+
